@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mini RPG v2</title>
+
+<style>
+body{
+  margin:0;
+  background:#0b0b0b;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+}
+
+h2{margin:10px;}
+
+.panel{
+  display:flex;
+  justify-content:space-around;
+  font-size:14px;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(10,30px);
+  justify-content:center;
+  gap:2px;
+  margin-top:10px;
+}
+
+.cell{
+  width:30px;
+  height:30px;
+  background:#111;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:16px;
+  border:1px solid #222;
+}
+
+.player{color:lime;}
+.enemy{color:red;}
+.item{color:gold;}
+
+.controls button{
+  margin:4px;
+  padding:10px;
+  background:#222;
+  color:white;
+  border:1px solid #444;
+}
+
+#log{
+  margin-top:10px;
+  min-height:20px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🎮 RPG v2</h2>
+
+<div class="panel">
+  <div>❤️ HP: <span id="hp">10</span></div>
+  <div>💰 Coin: <span id="coin">0</span></div>
+  <div>🎒 Bag: <span id="bag">0</span></div>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="controls">
+  <button onclick="move('up')">⬆️</button><br>
+  <button onclick="move('left')">⬅️</button>
+  <button onclick="move('down')">⬇️</button>
+  <button onclick="move('right')">➡️</button>
+</div>
+
+<p id="log"></p>
+
+<script>
+const size=10;
+let grid=[];
+let px=0,py=0;
+
+let hp=10;
+let coin=0;
+let bag=0;
+
+let enemies=[];
+
+// SOUND simple
+function beep(type){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const o=ctx.createOscillator();
+  o.frequency.value = type==="hit"?200:600;
+  o.connect(ctx.destination);
+  o.start();
+  o.stop(ctx.currentTime+0.1);
+}
+
+// init map
+function init(){
+  grid=[];
+  enemies=[];
+
+  for(let y=0;y<size;y++){
+    let row=[];
+    for(let x=0;x<size;x++){
+      row.push("");
+    }
+    grid.push(row);
+  }
+
+  // player
+  px=0; py=0;
+
+  // enemies
+  for(let i=0;i<8;i++){
+    let ex=Math.floor(Math.random()*size);
+    let ey=Math.floor(Math.random()*size);
+    enemies.push({x:ex,y:ey});
+  }
+
+  // items
+  for(let i=0;i<5;i++){
+    let ix=Math.floor(Math.random()*size);
+    let iy=Math.floor(Math.random()*size);
+    grid[iy][ix]="💎";
+  }
+
+  render();
+}
+
+// render map
+function render(){
+  let g=document.getElementById("grid");
+  g.innerHTML="";
+
+  for(let y=0;y<size;y++){
+    for(let x=0;x<size;x++){
+
+      let cell="";
+
+      if(px===x && py===y) cell="🧍";
+
+      enemies.forEach(e=>{
+        if(e.x===x && e.y===y) cell="👾";
+      });
+
+      if(grid[y][x]==="💎") cell="💎";
+
+      let d=document.createElement("div");
+      d.className="cell";
+
+      if(cell==="🧍") d.classList.add("player");
+      if(cell==="👾") d.classList.add("enemy");
+      if(cell==="💎") d.classList.add("item");
+
+      d.textContent=cell;
+      g.appendChild(d);
+    }
+  }
+
+  document.getElementById("hp").textContent=hp;
+  document.getElementById("coin").textContent=coin;
+  document.getElementById("bag").textContent=bag;
+}
+
+// enemy AI move
+function enemyMove(){
+  enemies.forEach(e=>{
+    let dir=Math.floor(Math.random()*4);
+
+    if(dir===0) e.x++;
+    if(dir===1) e.x--;
+    if(dir===2) e.y++;
+    if(dir===3) e.y--;
+
+    if(e.x<0) e.x=0;
+    if(e.y<0) e.y=0;
+    if(e.x>=size) e.x=size-1;
+    if(e.y>=size) e.y=size-1;
+  });
+}
+
+// attack check
+function fight(){
+  for(let e of enemies){
+    if(e.x===px && e.y===py){
+      let win=Math.random()>0.5;
+
+      if(win){
+        coin+=10;
+        document.getElementById("log").textContent="💥 WIN!";
+      } else {
+        hp-=2;
+        document.getElementById("log").textContent="💀 HIT!";
+        beep("hit");
+      }
+
+      beep("hit");
+
+      // remove enemy
+      enemies = enemies.filter(en=>en!==e);
+      return;
+    }
+  }
+
+  // item
+  if(grid[py][px]==="💎"){
+    bag++;
+    coin+=5;
+    grid[py][px]="";
+    document.getElementById("log").textContent="💎 loot!";
+  }
+}
+
+// move player
+function move(dir){
+
+  if(hp<=0) return;
+
+  if(dir==="up") py--;
+  if(dir==="down") py++;
+  if(dir==="left") px--;
+  if(dir==="right") px++;
+
+  if(px<0) px=0;
+  if(py<0) py=0;
+  if(px>=size) px=size-1;
+  if(py>=size) py=size-1;
+
+  enemyMove();
+  fight();
+  render();
+
+  if(hp<=0){
+    document.getElementById("log").textContent="☠ GAME OVER";
+  }
+}
+
+init();
+</script>
+
+</body>
+</html>
